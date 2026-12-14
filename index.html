@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1433">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Client Tracker">
+<meta name="description" content="Track work, logins and social pages for every client. Works offline.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Client work tracker</title>
+<meta name="claude:search" content="A work tracker for a freelance digital marketer juggling several clients. Each client has its own page with editable details, tasks, encrypted logins and linked social media pages; tasks sit on a board by status, in a list, or in a seven-day plan, and can repeat weekly or monthly. Navy ground with bright blue, teal, yellow and red accents, built for phone and desktop. Similar to a lightweight Trello or agency client hub.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--pan:#121d45;--pan2:#1a2757;--line:#2a3a75;--ink:#eef1ff;--mut:#9aa6d6;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--pan2);font-weight:700}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.pri{background:var(--yel);color:#0b1433}
+.scroll{overflow-x:auto}
+a{color:var(--teal)}
+.note{font-size:13px;color:var(--mut)}
+[hidden]{display:none!important}
+@media(max-width:700px){.wrap{padding:0 14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:24px 0 14px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,5vw,48px);font-weight:800}
+.sub{color:var(--mut);margin-top:4px;font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:20px}
+.stat{background:var(--pan);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font:800 28px/1.1 "Red Hat Display",sans-serif}
+.stat span{color:var(--mut);font-size:13px}
+.stat.hot b{color:var(--red)}
+#sync{font-size:13px;color:var(--mut)}
+@media(max-width:900px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.stats{gap:8px;margin-top:14px}.stat{padding:10px}.stat b{font-size:22px}.stat span{font-size:12px;line-height:1.3;display:block}#newTask{display:none}}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div><h1>Client work tracker</h1><div class="sub" id="today"></div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span id="sync">Loading your work…</span><button class="pri" id="newTask">+ New task</button></div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<style>
+#clients{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.cc{background:var(--pan);border-radius:14px;padding:14px;cursor:pointer;border:2px solid transparent;text-align:left;display:flex;flex-direction:column;gap:6px;font-weight:400;min-height:0}
+.cc h3{font-size:17px;display:flex;gap:8px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+.cc small{color:var(--mut);font-size:13px;line-height:1.35}
+.bar{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%}
+.cc .row{display:flex;justify-content:space-between;font-size:13px;gap:6px;flex-wrap:wrap}
+.od{color:var(--red);font-weight:700}
+.cc.add{align-items:center;justify-content:center;color:var(--mut);border:2px dashed var(--line);background:none;min-height:120px}
+.socs{display:flex;gap:4px;flex-wrap:wrap}
+.socs span{font-size:11px;font-weight:700;background:var(--pan2);border-radius:6px;padding:1px 6px;color:var(--mut)}
+.sechd{display:flex;justify-content:space-between;align-items:baseline;margin:8px 0 10px;gap:10px;flex-wrap:wrap}
+.sechd h2{font-size:22px}
+@media(max-width:700px){#clients{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.cc{padding:12px}.cc h3{font-size:15px}.cc.add{min-height:90px}}
+</style>
+<section class="wrap">
+  <div class="sechd"><h2>Clients</h2><span class="note">Tap a client to edit details, logins and social pages</span></div>
+  <div id="clients"></div>
+</section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:26px 0 14px;align-items:center}
+.tools input,.tools select{background:var(--pan);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;font-size:16px}
+.tools input{flex:1 1 200px}
+.tools select{flex:1 1 150px}
+.seg{display:flex;background:var(--pan);border-radius:12px;padding:3px;flex:1 1 280px}
+.seg button{background:none;min-height:38px;padding:0 10px;color:var(--mut);flex:1}
+.seg button.on{background:var(--blue);color:#fff}
+#jump{display:none;gap:6px;margin-bottom:8px;overflow-x:auto}
+#jump button{min-height:36px;font-size:14px;padding:0 12px;flex:none;border-bottom:3px solid var(--c)}
+@media(max-width:700px){.tools{gap:8px;margin-top:20px}#jump{display:flex}}
+</style>
+<section class="wrap">
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search tasks or notes" aria-label="Search tasks">
+    <select id="fClient" aria-label="Filter by client"><option value="">All clients</option></select>
+    <select id="fServ" aria-label="Filter by type of work"><option value="">All types of work</option></select>
+    <div class="seg" id="views"><button data-v="board">Board</button><button data-v="week">Next 7 days</button><button data-v="list">List</button></div>
+  </div>
+</section>
+
+<style>
+#board{display:grid;grid-template-columns:repeat(4,minmax(250px,1fr));gap:12px;padding-bottom:10px;scroll-snap-type:x mandatory}
+.col{background:var(--pan);border-radius:14px;padding:12px;scroll-snap-align:start;min-height:200px}
+.col.drop{outline:2px dashed var(--yel)}
+.col h3{font-size:16px;display:flex;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:3px solid var(--c)}
+.col h3 span{color:var(--mut);font-weight:600}
+.card{background:var(--pan2);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer;border-left:5px solid var(--c);position:relative}
+.card .t{font-weight:700;line-height:1.3;padding-right:40px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;color:var(--mut);margin-top:6px}
+.late{color:var(--red);font-weight:700}
+.soon{color:var(--yel)}
+.hi{color:var(--red)}
+.mv{position:absolute;top:6px;right:6px;min-height:36px;width:36px;padding:0;background:var(--pan);font-size:16px}
+.more{background:none;color:var(--mut);width:100%;min-height:36px;font-size:14px}
+.empty{color:var(--mut);font-size:14px;padding:6px 2px}
+@media(max-width:700px){#vBoard .wrap{padding:0}#vBoard .scroll{padding:0 14px;scroll-padding:0 14px}#board{grid-template-columns:repeat(4,86vw);gap:10px}}
+</style>
+<section class="wrap" id="vBoard"><div id="jump"></div><div class="scroll" id="bScroll"><div id="board"></div></div></section>
+
+<style>
+#week{display:grid;gap:12px}
+.day{background:var(--pan);border-radius:14px;padding:12px 14px}
+.day h3{font-size:16px;margin-bottom:8px}
+.day.late h3{color:var(--red)}
+</style>
+<section class="wrap" id="vWeek" hidden><div id="week"></div></section>
+
+<style>
+table{width:100%;border-collapse:collapse;background:var(--pan);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:500;font-size:13px;cursor:pointer}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--pan2)}
+.pill{display:inline-block;padding:1px 9px;border-radius:20px;font-size:13px;font-weight:700;color:#0b1433}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-6.5em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section class="wrap" id="vList" hidden>
+  <table class="stack"><thead><tr><th data-s="title">Task</th><th data-s="client">Client</th><th data-s="service">Work</th><th data-s="due">Due</th><th data-s="status">Status</th><th data-s="hours">Hours</th></tr></thead><tbody id="rows"></tbody></table>
+</section>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+
+<style>
+footer{margin:40px auto 100px;color:var(--mut);font-size:14px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+footer button{background:none;color:var(--mut);font-weight:500;text-decoration:underline;padding:0}
+#fab{display:none;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;font-size:30px;padding:0;z-index:8;box-shadow:0 6px 20px #0008}
+@media(max-width:700px){#fab{display:block}}
+</style>
+<footer class="wrap"><span>Drag cards between columns, or tap → to move them along. Repeating tasks add the next one when marked done.</span><span style="display:flex;gap:16px;flex-wrap:wrap"><button id="bExp">Download backup</button><button id="bImp">Restore from backup</button><input type="file" id="bFile" accept="application/json,.json" hidden><button id="fresh">Clear everything and start fresh</button></span></footer>
+<button id="fab" class="pri" aria-label="New task">+</button>
+
+<style>
+.ov{position:fixed;inset:0;background:#050a1ecc;display:none;align-items:center;justify-content:center;padding:16px;z-index:12}
+.ov.open{display:flex}
+.dlg{background:var(--pan);border-radius:18px;padding:20px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.dlg h2{font-size:22px;margin-bottom:14px}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.f label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+.f .w{grid-column:1/-1}
+.f input,.f select,.f textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:8px 12px;font-size:16px;color:var(--ink);width:100%}
+.f textarea{min-height:80px;resize:vertical}
+.acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
+.acts .sp{flex:1}
+.del{background:none;color:var(--red)}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:38px;min-height:38px;padding:0;border-radius:50%;border:3px solid transparent}
+.sw button.on{border-color:var(--ink)}
+.chk{display:flex;flex-wrap:wrap;gap:6px}
+.chk label{flex-direction:row;align-items:center;gap:6px;background:var(--bg);border-radius:20px;padding:8px 12px;color:var(--ink);font-size:14px;cursor:pointer}
+.chk input{min-height:0;width:auto}
+.pw{display:flex;gap:6px}.pw input{flex:1}.pw button{flex:none;font-size:14px}
+.warn{background:#e8452c22;border-left:4px solid var(--red);padding:10px 12px;border-radius:8px;font-size:14px;margin-bottom:12px}
+.pick{display:grid;gap:6px;margin-top:8px}
+.pick button{text-align:left;font-weight:500;background:var(--bg)}
+@media(max-width:700px){.ov{padding:0;align-items:stretch}.dlg{border-radius:0;width:100%;max-height:none;height:100%;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}.f{grid-template-columns:minmax(0,1fr)}.acts{position:sticky;bottom:-18px;background:var(--pan);padding:10px 0;margin-bottom:-10px}}
+</style>
+
+<style>
+#panel{z-index:10;justify-content:flex-end;padding:0}
+#panel .dlg{width:min(640px,100%);height:100%;max-height:none;border-radius:18px 0 0 18px;padding:0;display:flex;flex-direction:column}
+.phd{padding:calc(18px + env(safe-area-inset-top)) 20px 0;border-top:6px solid var(--c)}
+.phd .x{float:right;background:none;font-size:22px;width:44px;padding:0;margin:-8px -10px 0 0}
+.phd h2{font-size:26px;margin:0 0 4px;display:flex;gap:10px;align-items:center}
+.tabs{display:flex;gap:4px;margin-top:14px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border-radius:0;color:var(--mut);border-bottom:3px solid transparent;flex:none;padding:0 14px}
+.tabs button.on{color:var(--ink);border-color:var(--yel)}
+.pbody{padding:18px 20px 30px;overflow:auto;flex:1}
+.item{background:var(--pan2);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.item .grow{flex:1 1 180px}
+.item b{display:block}
+.item .note{word-break:break-word}
+.item button{min-height:38px;font-size:14px;padding:0 12px;background:var(--pan)}
+.plat{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:800 14px "Red Hat Display",sans-serif;color:#0b1433;flex:none}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:15px;letter-spacing:.5px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+@media(max-width:700px){#panel .dlg{border-radius:0}.phd{padding:14px 16px 0}.pbody{padding:16px 16px 40px}}
+</style>
+<div class="ov" id="panel" role="dialog" aria-modal="true" aria-labelledby="pName"><div class="dlg">
+  <div class="phd" id="phd"><button class="x" data-close aria-label="Close">✕</button><h2 id="pName"></h2><div class="note" id="pSub"></div>
+    <div class="tabs" id="ptabs"><button data-tab="details">Details</button><button data-tab="tasks">Tasks</button><button data-tab="logins">Logins</button><button data-tab="social">Social pages</button></div></div>
+  <div class="pbody" id="pbody"></div>
+</div></div>
+
+<div class="ov" id="tDlg" role="dialog" aria-modal="true" aria-labelledby="tH"><form class="dlg" id="tForm">
+  <h2 id="tH">New task</h2>
+  <div class="f">
+    <label class="w">What needs doing<input name="title" required maxlength="140" placeholder="e.g. Write 12 Instagram captions for January"></label>
+    <label>Client<select name="client" id="tClient"></select></label>
+    <label>Type of work<select name="service" id="tServ"></select></label>
+    <label>Status<select name="status" id="tStat"></select></label>
+    <label>Priority<select name="priority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option></select></label>
+    <label>Due date<input type="date" name="due"></label>
+    <label>Repeats<select name="repeat"><option value="">Doesn't repeat</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select></label>
+    <label>Hours spent<input type="number" name="hours" min="0" step="0.25" inputmode="decimal"></label>
+    <label>Link (brief, file, post)<input type="url" name="link" placeholder="https://"></label>
+    <label class="w">Notes<textarea name="notes" maxlength="2000"></textarea></label>
+  </div>
+  <div class="acts"><button type="button" class="del" id="tDel">Delete</button><span class="sp"></span><button type="button" data-close>Cancel</button><button class="pri">Save task</button></div>
+</form></div>
+
+<div class="ov" id="lDlg" role="dialog" aria-modal="true" aria-labelledby="lH"><form class="dlg" id="lForm">
+  <h2 id="lH">Add login</h2>
+  <div class="f">
+    <label>Platform<select name="p" id="lPlat"></select></label>
+    <label>Login page<input type="url" name="url" placeholder="https://"></label>
+    <label class="w">Username or email<input name="user" maxlength="120" autocomplete="off"></label>
+    <label class="w">Password (encrypted on this device before saving)<span class="pw"><input name="pw" type="password" autocomplete="new-password" maxlength="200"><button type="button" id="lShow">Show</button></span></label>
+    <label class="w">Two-step code goes to<input name="twofa" maxlength="120" placeholder="e.g. client's phone, my authenticator app"></label>
+    <label class="w">Notes<textarea name="note" maxlength="500" placeholder="Access level, who to ask for codes…"></textarea></label>
+  </div>
+  <div class="acts"><button type="button" class="del" id="lDel">Delete</button><span class="sp"></span><button type="button" data-close>Cancel</button><button class="pri">Save login</button></div>
+</form></div>
+
+<div class="ov" id="vDlg" role="dialog" aria-modal="true" aria-labelledby="vH"><form class="dlg" id="vForm">
+  <h2 id="vH">Unlock logins</h2>
+  <div id="vNew" class="warn">Choose a vault passphrase. Passwords are encrypted on your device with it, so only someone who knows it can read them. <b>Write it down somewhere safe — if you forget it, saved passwords can't be recovered.</b></div>
+  <div class="f">
+    <label class="w">Vault passphrase<input name="p1" type="password" required minlength="8" autocomplete="current-password"></label>
+    <label class="w" id="vRep">Type it again<input name="p2" type="password" autocomplete="new-password"></label>
+  </div>
+  <p class="note" id="vErr" style="color:var(--red)"></p>
+  <div class="acts"><span class="sp"></span><button type="button" data-close>Cancel</button><button class="pri" id="vGo">Unlock</button></div>
+</form></div>
+
+<div class="ov" id="sDlg" role="dialog" aria-modal="true" aria-labelledby="sH"><form class="dlg" id="sForm">
+  <h2 id="sH">Add social page</h2>
+  <div class="f">
+    <label>Platform<select name="p" id="sPlat"></select></label>
+    <label>Handle or page name<input name="h" maxlength="100" placeholder="@brandname"></label>
+    <label class="w">Link (optional if handle is set)<input name="url" type="url" placeholder="https://"></label>
+    <label>Followers (optional)<input name="fol" type="number" min="0" inputmode="numeric"></label>
+    <label>Posting plan<input name="plan" maxlength="60" placeholder="e.g. 3 posts + 2 reels / week"></label>
+  </div>
+  <div class="acts"><button type="button" class="del" id="sDel">Remove</button><span class="sp"></span><button type="button" data-close>Cancel</button><button class="pri">Save page</button></div>
+</form></div>
+
+<div class="ov" id="mDlg" role="dialog" aria-modal="true" aria-labelledby="mH"><div class="dlg">
+  <h2 id="mH">Connect from Meta</h2>
+  <div id="mBody" class="note">Loading…</div>
+  <div class="acts"><span class="sp"></span><button type="button" data-close>Close</button></div>
+</div></div>
+
+<div class="ov" id="qDlg" role="alertdialog" aria-modal="true" aria-labelledby="qH" style="z-index:14"><div class="dlg" style="height:auto;margin:auto 0">
+  <h2 id="qH">Are you sure?</h2><p id="qP"></p>
+  <div class="acts"><span class="sp"></span><button type="button" data-close>Cancel</button><button id="qOk" style="background:var(--red);color:#fff">Delete</button></div>
+</div></div>
+
+<style>
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#0b1433;padding:8px 8px 8px 16px;border-radius:12px;display:none;gap:10px;align-items:center;z-index:20;font-weight:500;width:max-content;max-width:calc(100% - 32px)}
+#toast.show{display:flex}
+#toast button{background:var(--blue);color:#fff;min-height:36px}
+</style>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Undo</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https:\/\//i.test(u||'')?u:'';
+const ST=[['todo','To do','#3b4fd8'],['doing','In progress','#4fc1c6'],['review','Client review','#f7e463'],['done','Done','#7d89bd']];
+const stName=k=>(ST.find(s=>s[0]===k)||ST[0])[1], stCol=k=>(ST.find(s=>s[0]===k)||ST[0])[2];
+const SERV=['Social media','SEO','Google Ads','Meta Ads','Content writing','Email marketing','Website','Design','Reporting','Strategy','Other'];
+const COLORS=['#3b4fd8','#4fc1c6','#f7e463','#e8452c','#b07cff','#ff9f43','#5fd38d','#ff6fb5'];
+const PLAT={Instagram:['IG','#ff6fb5','https://instagram.com/'],Facebook:['FB','#6f8cff','https://facebook.com/'],LinkedIn:['in','#4fc1c6',''],YouTube:['YT','#e8452c','https://youtube.com/@'],X:['X','#eef1ff','https://x.com/'],Threads:['Th','#b9c2e8','https://threads.net/@'],Pinterest:['Pi','#ff9f43','https://pinterest.com/'],'Google Business':['G','#f7e463',''],'Meta Business Suite':['M','#6f8cff',''],'Google Ads':['GA','#5fd38d',''],'Google Analytics':['An','#ff9f43',''],'Search Console':['SC','#4fc1c6',''],'Website admin':['W','#b07cff',''],Email:['@','#9aa6d6',''],Other:['•','#9aa6d6','']};
+const SOC=['Instagram','Facebook','LinkedIn','YouTube','X','Threads','Pinterest','Google Business','Other'];
+const pad=n=>String(n).padStart(2,'0');
+const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const TODAY=ds(new Date()), MONTH=TODAY.slice(0,7);
+const plus=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ds(d)};
+const plusMonth=s=>{const d=pd(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);d.setDate(Math.min(day,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return ds(d)};
+const nice=s=>{if(!s)return'';if(s===TODAY)return'Today';if(s===plus(TODAY,1))return'Tomorrow';if(s===plus(TODAY,-1))return'Yesterday';return pd(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',weekday:'short'})};
+const money=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const CLAUDE=!!(window.claude&&window.claude.use);
+const isMob=()=>matchMedia('(max-width:700px)').matches;
+
+let clients={},tasks={},meta={},db=null,mode='loading',got={c:0,t:0,m:0};
+let pref={};try{pref=JSON.parse(localStorage.getItem('cwt-pref')||'{}')}catch(e){}
+let fClient=pref.c||'',fServ=pref.s||'',view=pref.v||'board',q='',sortKey='due',showDone=false;
+const savePref=()=>{try{localStorage.setItem('cwt-pref',JSON.stringify({c:fClient,s:fServ,v:view}))}catch(e){}};
+
+$('#today').textContent=pd(TODAY).toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+$('#fServ').insertAdjacentHTML('beforeend',SERV.map(s=>`<option>${esc(s)}</option>`).join(''));
+$('#tServ').innerHTML=SERV.map(s=>`<option>${esc(s)}</option>`).join('');
+$('#tStat').innerHTML=ST.map(s=>`<option value="${s[0]}">${s[1]}</option>`).join('');
+$('#lPlat').innerHTML=Object.keys(PLAT).map(p=>`<option>${esc(p)}</option>`).join('');
+$('#sPlat').innerHTML=SOC.map(p=>`<option>${esc(p)}</option>`).join('');
+
+/* ---------- storage ---------- */
+const store=c=>c==='tasks'?tasks:c==='clients'?clients:meta;
+function saveLocal(){try{localStorage.setItem('cwt-data',JSON.stringify({clients,tasks,meta}))}catch(e){}}
+function useLocal(msg){
+  if(mode!=='loading')return;mode='local';
+  try{const d=JSON.parse(localStorage.getItem('cwt-data')||'null');if(d){clients=d.clients||{};tasks=d.tasks||{};meta=d.meta||{}}}catch(e){}
+  $('#sync').textContent=msg;render();
+}
+async function put(col,id,obj){
+  store(col)[id]=obj;render();
+  if(db){try{await db.doc(col+'/'+id).set(obj);flash()}catch(e){toast('Could not save: '+(e.message||e))}}else saveLocal();
+}
+async function drop(col,id){
+  delete store(col)[id];render();
+  if(db){try{await db.doc(col+'/'+id).delete();flash()}catch(e){toast('Could not delete: '+(e.message||e))}}else saveLocal();
+}
+let ft;function flash(){$('#sync').textContent='Saved';clearTimeout(ft);ft=setTimeout(()=>$('#sync').textContent='All changes saved',1500)}
+
+let to;function init(){
+to=setTimeout(()=>useLocal(CLAUDE?'Saving in this browser only':'Saved on this device'),10000);
+if(window.claude&&claude.use){
+  claude.use('db').then(d=>{
+    if(!d){clearTimeout(to);return useLocal(CLAUDE?'Saving in this browser only':'Saved on this device')}
+    db=d;
+    const sub=(col,key)=>db.collection(col).onSnapshot(s=>{
+      const o={};s.docs.forEach(x=>o[x.id]={...x.data()});
+      if(col==='tasks')tasks=o;else if(col==='clients')clients=o;else meta=o;
+      got[key]=1;
+      if(got.c&&got.t&&got.m){clearTimeout(to);if(mode!=='db'){mode='db';$('#sync').textContent='All changes saved'}}
+      render();
+    },()=>{clearTimeout(to);db=null;useLocal(CLAUDE?'Saving in this browser only':'Saved on this device')});
+    sub('clients','c');sub('tasks','t');sub('meta','m');
+  }).catch(()=>{clearTimeout(to);useLocal(CLAUDE?'Saving in this browser only':'Saved on this device')});
+}else{clearTimeout(to);useLocal(CLAUDE?'Saving in this browser only':'Saved on this device')}
+}
+
+/* ---------- vault (AES-GCM, key from passphrase, never stored) ---------- */
+const te=new TextEncoder(),td=new TextDecoder();
+const b64=u=>{let s='';new Uint8Array(u).forEach(b=>s+=String.fromCharCode(b));return btoa(s)};
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+let vKey=null,lockT;
+async function derive(pass,salt){const k=await crypto.subtle.importKey('raw',te.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function encS(s,k=vKey){const iv=crypto.getRandomValues(new Uint8Array(12));return b64(iv)+'.'+b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(s)))}
+async function decS(x,k=vKey){const[a,b]=x.split('.');return td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(a)},k,ub64(b)))}
+function touchVault(){clearTimeout(lockT);lockT=setTimeout(()=>{vKey=null;revealed={};if(pTab==='logins')drawTab();toast('Logins locked after 10 minutes')},600000)}
+let vThen=null;
+function vaultD(then){
+  vThen=then;const isNew=!meta.vault;
+  $('#vH').textContent=isNew?'Set up your login vault':'Unlock logins';
+  $('#vNew').hidden=!isNew;$('#vRep').hidden=!isNew;$('#vGo').textContent=isNew?'Create vault':'Unlock';
+  $('#vForm').reset();$('#vErr').textContent='';openD('#vDlg');
+}
+$('#vForm').onsubmit=async e=>{
+  e.preventDefault();const f=e.target,p=f.p1.value;$('#vErr').textContent='';
+  if(!crypto.subtle){$('#vErr').textContent='This browser cannot encrypt here.';return}
+  $('#vGo').disabled=true;
+  try{
+    if(!meta.vault){
+      if(p!==f.p2.value){$('#vErr').textContent="The two passphrases don't match.";return}
+      const salt=crypto.getRandomValues(new Uint8Array(16)),k=await derive(p,salt);
+      await put('meta','vault',{salt:b64(salt),check:await encS('cwt-ok',k)});vKey=k;
+    }else{
+      const k=await derive(p,ub64(meta.vault.salt));
+      try{if(await decS(meta.vault.check,k)!=='cwt-ok')throw 0}catch(x){$('#vErr').textContent='That passphrase is not right.';return}
+      vKey=k;
+    }
+    touchVault();closeTop();const t=vThen;vThen=null;t&&t();drawTab();
+  }finally{$('#vGo').disabled=false}
+};
+
+/* ---------- derived ---------- */
+const open=t=>t.status!=='done';
+const late=t=>open(t)&&t.due&&t.due<TODAY;
+const cl=id=>clients[id]||{name:'No client',color:'#7d89bd'};
+const pr={high:0,normal:1,low:2};
+const byDue=(a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||(pr[a.priority]??1)-(pr[b.priority]??1);
+function visible(){
+  const s=q.trim().toLowerCase();
+  return Object.entries(tasks).map(([id,t])=>({...t,id})).filter(t=>(!fClient||t.client===fClient)&&(!fServ||t.service===fServ)&&(!s||(t.title+' '+(t.notes||'')+' '+cl(t.client).name).toLowerCase().includes(s)));
+}
+const sortedClients=()=>Object.entries(clients).sort((a,b)=>(a[1].order??0)-(b[1].order??0)||String(a[1].name).localeCompare(b[1].name));
+
+/* ---------- render ---------- */
+function render(){
+  if(fClient&&!clients[fClient])fClient='';
+  const all=Object.values(tasks), mine=fClient?all.filter(t=>t.client===fClient):all;
+  const o=mine.filter(open), od=o.filter(late), wk=o.filter(t=>t.due&&t.due>=TODAY&&t.due<=plus(TODAY,6));
+  const hrs=mine.filter(t=>(t.doneAt||t.due||'').startsWith(MONTH)).reduce((a,t)=>a+(+t.hours||0),0);
+  const fee=Object.entries(clients).filter(([id])=>!fClient||id===fClient).reduce((a,[,c])=>a+(+c.retainer||0),0);
+  const doneM=mine.filter(t=>t.status==='done'&&(t.doneAt||'').startsWith(MONTH)).length;
+  $('#stats').innerHTML=[[o.length,'open tasks'],[od.length,'overdue',od.length?'hot':''],[wk.length,'due next 7 days'],[doneM,'done this month'],[(Math.round(hrs*10)/10)+'h','logged this month'],[money(fee),'monthly fees'+(fee&&hrs?' · '+money(fee/hrs)+'/h':'')]]
+    .map(([b,s,c])=>`<div class="stat ${c||''}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+
+  const cs=sortedClients();
+  $('#clients').innerHTML=cs.map(([id,c])=>{
+    const ts=all.filter(t=>t.client===id), op=ts.filter(open).length, ol=ts.filter(late).length;
+    const mt=ts.filter(t=>(t.due||'').startsWith(MONTH)), md=mt.filter(t=>t.status==='done').length, pc=mt.length?Math.round(md/mt.length*100):0;
+    return `<button class="cc" data-c="${esc(id)}">
+      <h3><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</h3>
+      <small>${esc((c.services||[]).join(' · ')||'No services set')}</small>
+      <div class="row"><span>${op} open${ol?` · <span class="od">${ol} late</span>`:''}</span><span>${c.retainer?esc(money(c.retainer))+'/mo':''}</span></div>
+      <div class="bar" title="This month: ${md} of ${mt.length} done"><i style="width:${pc}%;background:${esc(c.color)}"></i></div>
+      ${(c.socials||[]).length?`<div class="socs">${c.socials.map(s=>`<span>${esc((PLAT[s.p]||PLAT.Other)[0])}</span>`).join('')}</div>`:''}
+    </button>`}).join('')+`<button class="cc add" id="addC">+ Add client</button>`;
+
+  $('#fClient').innerHTML='<option value="">All clients</option>'+cs.map(([id,c])=>`<option value="${esc(id)}">${esc(c.name)}</option>`).join('');
+  $('#fClient').value=fClient;$('#fServ').value=fServ;
+  $$('#views button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  $('#vBoard').hidden=view!=='board';$('#vWeek').hidden=view!=='week';$('#vList').hidden=view!=='list';
+  if(pId&&clients[pId])headPanel(),(pTab!=='details'&&drawTab());else if(pId&&mode!=='loading'&&!clients[pId]&&$('#panel').classList.contains('open')&&!newClient)closeAll();
+  if(mode==='loading'){$('#board').innerHTML='<div class="empty">Loading your work…</div>';return}
+  const v=visible();
+  if(view==='board')board(v);else if(view==='week')week(v);else list(v);
+}
+
+function card(t){
+  const c=cl(t.client), d=t.due, dc=t.status!=='done'&&d?(d<TODAY?'late':d<=plus(TODAY,2)?'soon':''):'';
+  const nx=ST.findIndex(s=>s[0]===t.status)+1;
+  return `<div class="card" draggable="true" tabindex="0" data-t="${esc(t.id)}" style="--c:${esc(c.color)}">
+    <div class="t">${t.priority==='high'?'<span class="hi" title="High priority">● </span>':''}${esc(t.title)}</div>
+    <div class="meta"><span>${esc(c.name)}</span><span>${esc(t.service)}</span>${d?`<span class="${dc}">${dc==='late'?'Late · ':''}${esc(nice(d))}</span>`:''}${+t.hours?`<span>${esc(t.hours)}h</span>`:''}${t.repeat?`<span>↻ ${t.repeat==='weekly'?'weekly':'monthly'}</span>`:''}</div>
+    ${nx<ST.length?`<button class="mv" data-mv="${esc(t.id)}" aria-label="Move to ${ST[nx][1]}" title="Move to ${ST[nx][1]}">→</button>`:''}
+  </div>`;
+}
+function board(v){
+  $('#jump').innerHTML=ST.map(([k,n,c])=>`<button data-j="${k}" style="--c:${c}">${n} ${v.filter(t=>t.status===k).length}</button>`).join('');
+  $('#board').innerHTML=ST.map(([k,n,c])=>{
+    let ts=v.filter(t=>t.status===k);
+    if(k==='done')ts.sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||''));else ts.sort(byDue);
+    const n0=ts.length;if(k==='done'&&!showDone)ts=ts.slice(0,8);
+    return `<div class="col" id="col-${k}" data-s="${k}" style="--c:${c}"><h3>${n}<span>${n0}</span></h3>
+      ${ts.map(card).join('')||'<div class="empty">Nothing here</div>'}
+      ${k==='done'&&n0>8?`<button class="more" id="moreDone">${showDone?'Show fewer':'Show all '+n0}</button>`:''}</div>`}).join('');
+}
+function week(v){
+  const o=v.filter(open).sort(byDue),out=[],od=o.filter(t=>t.due&&t.due<TODAY);
+  if(od.length)out.push(`<div class="day late"><h3>Overdue · ${od.length}</h3>${od.map(card).join('')}</div>`);
+  for(let i=0;i<7;i++){const d=plus(TODAY,i),ts=o.filter(t=>t.due===d);out.push(`<div class="day"><h3>${esc(nice(d))}${i>1?'':' · '+pd(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</h3>${ts.map(card).join('')||'<div class="empty">Free</div>'}</div>`)}
+  const nd=o.filter(t=>!t.due);if(nd.length)out.push(`<div class="day"><h3>No due date · ${nd.length}</h3>${nd.map(card).join('')}</div>`);
+  $('#week').innerHTML=out.join('');
+}
+function list(v){
+  const k=sortKey;
+  v.sort(k==='due'?byDue:(a,b)=>k==='client'?String(cl(a.client).name).localeCompare(cl(b.client).name):k==='hours'?(+b.hours||0)-(+a.hours||0):k==='status'?ST.findIndex(s=>s[0]===a.status)-ST.findIndex(s=>s[0]===b.status):String(a[k]||'').localeCompare(String(b[k]||'')));
+  $('#rows').innerHTML=v.map(t=>`<tr data-t="${esc(t.id)}" tabindex="0"><td><b>${esc(t.title)}</b></td><td><span class="dot" style="background:${esc(cl(t.client).color)}"></span> ${esc(cl(t.client).name)}</td><td>${esc(t.service)}</td><td class="${late(t)?'late':''}">${esc(nice(t.due))}</td><td><span class="pill" style="background:${stCol(t.status)}">${stName(t.status)}</span></td><td>${+t.hours?esc(t.hours):''}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No tasks match</td></tr>';
+}
+
+/* ---------- task changes ---------- */
+function setStatus(id,s){
+  if(!tasks[id])return;const t={...tasks[id]};if(t.status===s)return;
+  const was=t.status;t.status=s;
+  if(s==='done'){t.doneAt=TODAY;
+    if(t.repeat&&was!=='done'&&!t.spawned){
+      t.spawned=true;const nd=t.repeat==='weekly'?plus(t.due||TODAY,7):plusMonth(t.due||TODAY);
+      const n={...t,status:'todo',due:nd,hours:0,spawned:false};delete n.doneAt;delete n.id;
+      put('tasks',uid(),n);toast(`Done. Next one added for ${nice(nd)}`);
+    }
+  }else delete t.doneAt;
+  delete t.id;put('tasks',id,t);
+}
+
+/* ---------- overlays ---------- */
+let stack=[];
+function openD(id){const el=$(id);if(!el.classList.contains('open')){el.classList.add('open');stack.push(el)}document.body.style.overflow='hidden';setTimeout(()=>{if(!isMob())el.querySelector('input:not([type=hidden]),button.pri')?.focus()},40)}
+function closeTop(){const el=stack.pop();if(el){el.classList.remove('open');if(el.id==='panel'){pId=null;newClient=false}}if(!stack.length)document.body.style.overflow=''}
+function closeAll(){while(stack.length)closeTop()}
+$$('[data-close]').forEach(b=>b.onclick=()=>{const ov=b.closest('.ov');while(stack.length&&stack[stack.length-1]!==ov)closeTop();closeTop()});
+$$('.ov').forEach(o=>o.addEventListener('click',e=>{if(e.target===o&&stack[stack.length-1]===o)closeTop()}));
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&stack.length){e.preventDefault();closeTop()}
+  if(e.key==='n'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)&&!stack.length){e.preventDefault();taskD()}
+  if(e.key==='Enter'&&document.activeElement.matches('.card,tbody tr'))taskD(document.activeElement.dataset.t);
+});
+
+/* ---------- task dialog ---------- */
+let editT=null;
+function taskD(id,forClient){
+  const cs=sortedClients();
+  if(!cs.length){toast('Add a client first');return openClient()}
+  editT=id||null;const c0=forClient||fClient||cs[0][0];
+  const t=id?tasks[id]:{status:'todo',priority:'normal',client:c0,service:fServ||clients[c0]?.services?.[0]||SERV[0],due:TODAY};
+  $('#tH').textContent=id?'Edit task':'New task';
+  $('#tClient').innerHTML=cs.map(([k,c])=>`<option value="${esc(k)}">${esc(c.name)}</option>`).join('');
+  const f=$('#tForm');for(const k of ['title','client','service','status','priority','due','repeat','hours','link','notes'])f[k].value=t[k]??'';
+  $('#tDel').hidden=!id;openD('#tDlg');
+}
+$('#tClient').onchange=e=>{if(!editT){const s=clients[e.target.value]?.services?.[0];if(s)$('#tServ').value=s}};
+$('#tForm').onsubmit=e=>{
+  e.preventDefault();const f=e.target,id=editT||uid(),old=tasks[id]||{};
+  const t={...old,title:f.title.value.trim(),client:f.client.value,service:f.service.value,priority:f.priority.value,due:f.due.value,repeat:f.repeat.value,hours:+f.hours.value||0,link:safeUrl(f.link.value),notes:f.notes.value,created:old.created||TODAY,status:old.status||f.status.value};
+  closeTop();
+  if(editT&&f.status.value!==old.status){tasks[id]=t;setStatus(id,f.status.value)}else put('tasks',id,{...t,status:f.status.value});
+};
+$('#tDel').onclick=()=>{const id=editT,t=tasks[id];closeTop();drop('tasks',id);undoable(`Deleted “${t.title}”`,()=>put('tasks',id,t))};
+
+/* ---------- client panel ---------- */
+let pId=null,pTab='details',newClient=false,pickColor=COLORS[0],revealed={};
+function openClient(id,tab){
+  newClient=!id;pId=id||uid();pTab=newClient?'details':(tab||'details');revealed={};
+  if(newClient)pickColor=COLORS[Object.keys(clients).length%COLORS.length];
+  headPanel();drawTab();openD('#panel');
+}
+function headPanel(){
+  const c=clients[pId]||{name:'New client',color:pickColor};
+  $('#phd').style.setProperty('--c',c.color);
+  $('#pName').innerHTML=`<span class="dot" style="background:${esc(c.color)};width:16px;height:16px"></span>${esc(c.name)}`;
+  const ts=Object.values(tasks).filter(t=>t.client===pId);
+  $('#pSub').textContent=newClient?'Fill in the details and save':`${ts.filter(open).length} open tasks · ${(c.logins||[]).length} logins · ${(c.socials||[]).length} social pages${c.retainer?' · '+money(c.retainer)+'/month':''}`;
+  $$('#ptabs button').forEach(b=>{b.classList.toggle('on',b.dataset.tab===pTab);b.hidden=newClient&&b.dataset.tab!=='details'});
+}
+$('#ptabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){pTab=b.dataset.tab;headPanel();drawTab()}};
+
+function drawTab(){
+  if(!pId)return;const c=clients[pId]||{services:[],color:pickColor},B=$('#pbody');
+  if(pTab==='details'){
+    pickColor=c.color||pickColor;
+    B.innerHTML=`<form id="cForm" class="f">
+      <label class="w">Client / business name<input name="name" required maxlength="60" value="${esc(c.name)}"></label>
+      <div class="w"><div class="note" style="margin-bottom:6px">Colour</div><div class="sw" id="cSw"></div></div>
+      <div class="w"><div class="note" style="margin-bottom:6px">Services you do for them</div><div class="chk">${SERV.map(s=>`<label><input type="checkbox" value="${esc(s)}" ${(c.services||[]).includes(s)?'checked':''}> ${esc(s)}</label>`).join('')}</div></div>
+      <label>Monthly fee (₹)<input type="number" name="retainer" min="0" step="500" inputmode="numeric" value="${esc(c.retainer||'')}"></label>
+      <label>Payment due on (day of month)<input type="number" name="payDay" min="1" max="31" inputmode="numeric" value="${esc(c.payDay||'')}"></label>
+      <label>Contact person<input name="contact" maxlength="80" value="${esc(c.contact)}"></label>
+      <label>Phone / WhatsApp<input name="phone" type="tel" maxlength="30" value="${esc(c.phone)}"></label>
+      <label>Email<input name="email" type="email" maxlength="120" value="${esc(c.email)}"></label>
+      <label>Website<input name="site" type="url" placeholder="https://" value="${esc(c.site)}"></label>
+      <label>Started working together<input name="since" type="date" value="${esc(c.since)}"></label>
+      <label>Shared folder (Drive, Canva)<input name="folder" type="url" placeholder="https://" value="${esc(c.folder)}"></label>
+      <label class="w">Notes (brand tone, deliverables, reporting day)<textarea name="notes" maxlength="3000">${esc(c.notes)}</textarea></label>
+      <div class="w acts" style="margin-top:4px">${newClient?'':'<button type="button" class="del" id="cDel">Delete client</button>'}<span class="sp"></span>${newClient?'<button type="button" data-close-p>Cancel</button>':''}<button class="pri">${newClient?'Add client':'Save changes'}</button></div>
+    </form>`;
+    drawSw();
+    $('#cSw').onclick=e=>{const b=e.target.closest('[data-col]');if(b){pickColor=b.dataset.col;drawSw()}};
+    $('#cForm').onsubmit=e=>{
+      e.preventDefault();const f=e.target,old=clients[pId]||{};
+      const n={...old,name:f.name.value.trim(),color:pickColor,services:[...f.querySelectorAll('.chk input:checked')].map(i=>i.value),retainer:+f.retainer.value||0,payDay:+f.payDay.value||'',contact:f.contact.value.trim(),phone:f.phone.value.trim(),email:f.email.value.trim(),site:safeUrl(f.site.value),since:f.since.value,folder:safeUrl(f.folder.value),notes:f.notes.value,order:old.order??Object.keys(clients).length,logins:old.logins||[],socials:old.socials||[]};
+      const was=newClient;newClient=false;put('clients',pId,n);toast(was?'Client added':'Client saved');headPanel();
+      if(was){pTab='social';headPanel();drawTab()}
+    };
+    B.querySelector('[data-close-p]')?.addEventListener('click',closeTop);
+    $('#cDel')?.addEventListener('click',()=>{
+      const id=pId,cc=clients[id],ts=Object.entries(tasks).filter(([,t])=>t.client===id);
+      ask(`Delete ${cc.name}, their ${ts.length} task${ts.length===1?'':'s'}, logins and social pages?`,()=>{
+        closeAll();drop('clients',id);ts.forEach(([k])=>drop('tasks',k));
+        undoable(`Deleted ${cc.name}`,()=>{put('clients',id,cc);ts.forEach(([k,t])=>put('tasks',k,t))});
+      });
+    });
+  }else if(pTab==='tasks'){
+    const ts=Object.entries(tasks).map(([id,t])=>({...t,id})).filter(t=>t.client===pId);
+    const op=ts.filter(open).sort(byDue),dn=ts.filter(t=>!open(t)).sort((a,b)=>(b.doneAt||'').localeCompare(a.doneAt||'')).slice(0,10);
+    B.innerHTML=`<div class="btnrow"><button class="pri" id="pAddT">+ New task for ${esc(c.name)}</button><button id="pFilter">Show only this client on board</button></div>
+      <h3 style="font-size:16px;margin:10px 0 8px">Open · ${op.length}</h3>${op.map(card).join('')||'<div class="empty">No open tasks</div>'}
+      <h3 style="font-size:16px;margin:18px 0 8px">Recently done</h3>${dn.map(card).join('')||'<div class="empty">Nothing done yet</div>'}`;
+    $('#pAddT').onclick=()=>taskD(null,pId);
+    $('#pFilter').onclick=()=>{fClient=pId;savePref();closeAll();render();$('#q').scrollIntoView({behavior:'smooth',block:'start'})};
+  }else if(pTab==='logins'){
+    const L=c.logins||[];
+    B.innerHTML=`<div class="btnrow"><button class="pri" id="pAddL">+ Add login</button>${meta.vault?(vKey?'<button id="pLock">Lock now</button>':'<button id="pUnlock">Unlock to see passwords</button>'):''}</div>
+      <p class="note" style="margin-top:0">Passwords are encrypted on your device with your vault passphrase before saving. Where a platform allows it, ask for partner or admin access (Meta Business Suite, Google Ads manager account) rather than the client's own password.</p>
+      ${L.map((l,i)=>{const P=PLAT[l.p]||PLAT.Other;return `<div class="item"><span class="plat" style="background:${P[1]}">${esc(P[0])}</span>
+        <div class="grow"><b>${esc(l.p)}</b><div class="note">${esc(l.user)||'No username'}${l.twofa?' · 2-step: '+esc(l.twofa):''}</div>
+        <div class="mono" id="pw-${i}">${revealed[i]!==undefined?esc(revealed[i]):l.pw?'••••••••':'<span class="note">No password saved</span>'}</div>${l.note?`<div class="note">${esc(l.note)}</div>`:''}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${l.pw?`<button data-rv="${i}">${revealed[i]!==undefined?'Hide':'Show'}</button><button data-cp="${i}">Copy password</button>`:''}${l.user?`<button data-cu="${i}">Copy user</button>`:''}${safeUrl(l.url)?`<a href="${esc(l.url)}" target="_blank" rel="noopener"><button tabindex="-1">Open</button></a>`:''}<button data-el="${i}">Edit</button></div></div>`}).join('')||'<div class="empty">No logins saved for this client yet</div>'}`;
+    $('#pAddL').onclick=()=>loginD(-1);
+    $('#pLock')?.addEventListener('click',()=>{vKey=null;revealed={};drawTab()});
+    $('#pUnlock')?.addEventListener('click',()=>vaultD());
+  }else{
+    const S=c.socials||[];
+    B.innerHTML=`<div class="btnrow"><button class="pri" id="pAddS">+ Add social page</button>${CLAUDE?'<button id="pMetaP">Connect Facebook Page from Meta</button><button id="pMetaA">Link Meta ad account</button>':''}</div>
+      ${c.adAccount?`<div class="item"><span class="plat" style="background:#6f8cff">Ads</span><div class="grow"><b>Meta ad account</b><div class="note">${esc(c.adAccount.name)} · ${esc(c.adAccount.id)}</div></div><a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(c.adAccount.id)}" target="_blank" rel="noopener"><button tabindex="-1">Open Ads Manager</button></a><button id="pUnA">Unlink</button></div>`:''}
+      ${S.map((s,i)=>{const P=PLAT[s.p]||PLAT.Other,u=socUrl(s);return `<div class="item"><span class="plat" style="background:${P[1]}">${esc(P[0])}</span>
+        <div class="grow"><b>${esc(s.h||s.p)}</b><div class="note">${esc(s.p)}${s.fol?' · '+(+s.fol).toLocaleString('en-IN')+' followers':''}${s.plan?' · '+esc(s.plan):''}${s.pageId?' · linked from Meta':''}</div></div>
+        ${u?`<a href="${esc(u)}" target="_blank" rel="noopener"><button tabindex="-1">Open</button></a>`:''}<button data-es="${i}">Edit</button></div>`}).join('')||'<div class="empty">No social pages added yet</div>'}
+      <p class="note" ${CLAUDE?'':'hidden'}>“Connect from Meta” lists the Facebook Pages your Meta account can advertise for, through the Meta Ads connection in Claude. Instagram, LinkedIn, YouTube and others are added by handle or link.</p>`;
+    $('#pAddS').onclick=()=>socialD(-1);
+    $('#pMetaP')?.addEventListener('click',()=>metaPick('pages'));
+    $('#pMetaA')?.addEventListener('click',()=>metaPick('ads'));
+    $('#pUnA')?.addEventListener('click',()=>{const n={...clients[pId]};delete n.adAccount;put('clients',pId,n)});
+  }
+}
+function drawSw(){$('#cSw').innerHTML=COLORS.map(c=>`<button type="button" data-col="${c}" class="${c===pickColor?'on':''}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('')}
+const socUrl=s=>safeUrl(s.url)||((PLAT[s.p]||[])[2]&&s.h?(PLAT[s.p][2]+encodeURIComponent(s.h.replace(/^@/,''))):'');
+
+$('#pbody').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.mv){e.stopPropagation();const t=tasks[b.dataset.mv],i=ST.findIndex(s=>s[0]===t.status);return setStatus(b.dataset.mv,ST[i+1][0])}
+  const crd=e.target.closest('.card');if(crd&&!b.dataset.mv)return;
+  const L=(clients[pId]?.logins)||[];
+  if(b.dataset.el)return loginD(+b.dataset.el);
+  if(b.dataset.es)return socialD(+b.dataset.es);
+  if(b.dataset.cu){copy(L[+b.dataset.cu].user,'Username copied');return}
+  if(b.dataset.rv||b.dataset.cp){
+    const i=+(b.dataset.rv||b.dataset.cp),go=async()=>{
+      let p;try{p=await decS(L[i].pw)}catch(x){toast('Could not decrypt this password');return}
+      touchVault();
+      if(b.dataset.cp)copy(p,'Password copied');
+      else{if(revealed[i]!==undefined)delete revealed[i];else revealed[i]=p;drawTab()}
+    };
+    if(b.dataset.rv&&revealed[i]!==undefined){delete revealed[i];return drawTab()}
+    vKey?go():vaultD(go);
+  }
+});
+$('#pbody').addEventListener('click',e=>{if(e.target.closest('button'))return;const c=e.target.closest('.card');if(c)taskD(c.dataset.t)});
+async function copy(t,m){try{await navigator.clipboard.writeText(t);toast(m)}catch(x){toast('Copy is blocked here')}}
+
+/* ---------- logins ---------- */
+let editL=-1;
+function loginD(i){
+  const c=clients[pId];if(!c)return;
+  const go=()=>{
+    editL=i;const l=i>=0?c.logins[i]:{p:'Instagram'};const f=$('#lForm');f.reset();
+    f.p.value=l.p;f.url.value=l.url||'';f.user.value=l.user||'';f.twofa.value=l.twofa||'';f.note.value=l.note||'';
+    f.pw.value='';f.pw.placeholder=l.pw?'Leave empty to keep the saved password':'';f.pw.type='password';$('#lShow').textContent='Show';
+    $('#lH').textContent=i>=0?'Edit login':'Add login';$('#lDel').hidden=i<0;openD('#lDlg');
+  };
+  vKey?go():vaultD(go);
+}
+$('#lShow').onclick=()=>{const p=$('#lForm').pw;p.type=p.type==='password'?'text':'password';$('#lShow').textContent=p.type==='password'?'Show':'Hide'};
+$('#lForm').onsubmit=async e=>{
+  e.preventDefault();const f=e.target,c={...clients[pId]},L=[...(c.logins||[])],old=editL>=0?L[editL]:{};
+  if(f.pw.value&&!vKey){closeTop();return vaultD()}
+  const n={...old,id:old.id||uid(),p:f.p.value,url:safeUrl(f.url.value),user:f.user.value.trim(),twofa:f.twofa.value.trim(),note:f.note.value.trim()};
+  if(f.pw.value)n.pw=await encS(f.pw.value);
+  if(editL>=0)L[editL]=n;else L.push(n);
+  c.logins=L;revealed={};touchVault();closeTop();put('clients',pId,c);
+};
+$('#lDel').onclick=()=>ask('Delete this login?',()=>{const c={...clients[pId]},L=[...c.logins];L.splice(editL,1);c.logins=L;revealed={};closeTop();put('clients',pId,c)});
+
+/* ---------- social ---------- */
+let editS=-1;
+function socialD(i){
+  const c=clients[pId];if(!c)return;editS=i;const s=i>=0?c.socials[i]:{p:'Instagram'};const f=$('#sForm');f.reset();
+  f.p.value=SOC.includes(s.p)?s.p:'Other';f.h.value=s.h||'';f.url.value=s.url||'';f.fol.value=s.fol||'';f.plan.value=s.plan||'';
+  $('#sH').textContent=i>=0?'Edit social page':'Add social page';$('#sDel').hidden=i<0;openD('#sDlg');
+}
+$('#sForm').onsubmit=e=>{
+  e.preventDefault();const f=e.target;if(!f.h.value.trim()&&!f.url.value){toast('Add a handle or a link');return}
+  const c={...clients[pId]},S=[...(c.socials||[])],old=editS>=0?S[editS]:{};
+  const n={...old,p:f.p.value,h:f.h.value.trim(),url:safeUrl(f.url.value),fol:+f.fol.value||'',plan:f.plan.value.trim()};
+  if(editS>=0)S[editS]=n;else S.push(n);c.socials=S;closeTop();put('clients',pId,c);
+};
+$('#sDel').onclick=()=>{const c={...clients[pId]},S=[...c.socials];S.splice(editS,1);c.socials=S;closeTop();put('clients',pId,c)};
+
+/* ---------- Meta connection ---------- */
+const CID=(()=>{const a='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';let s='';crypto.getRandomValues(new Uint8Array(20)).forEach(b=>s+=a[b%62]);return s})();
+async function metaCall(tool,args){
+  const m=await claude.use('mcp');if(!m)throw{code:'unavailable'};
+  const r=await m.callTool('Meta Ads',tool,{advertiser_job:'other',client_conversation_id:CID,...args});
+  let p=r&&('payload' in r)?r.payload:r;if(typeof p==='string'){try{p=JSON.parse(p)}catch(x){}}
+  return p||{};
+}
+async function metaPick(kind){
+  const B=$('#mBody');$('#mH').textContent=kind==='pages'?'Connect a Facebook Page':'Link a Meta ad account';
+  B.textContent='Asking Meta for your '+(kind==='pages'?'Pages':'ad accounts')+'…';openD('#mDlg');
+  try{
+    let items=[],cur,n=0;
+    do{const p=await metaCall(kind==='pages'?'ads_get_user_pages':'ads_get_ad_accounts',{limit:50,...(cur?{cursor:cur}:{})});
+      items=items.concat(kind==='pages'?(p.pages||[]).map(x=>({id:String(x.page_id),name:x.page_name})):(p.ad_accounts||[]).map(x=>({id:String(x.ad_account_id),name:x.ad_account_name||x.ad_account_id})));
+      cur=p.next_cursor;n++}while(cur&&n<4);
+    if(!items.length){B.textContent=kind==='pages'?'Meta returned no Pages you can advertise for. Ask the client to add you to their Page through Meta Business Suite, then try again.':'Meta returned no ad accounts for your login.';return}
+    B.innerHTML=`<p>Pick the one that belongs to ${esc(cl(pId).name)}:</p><div class="pick">${items.map((x,i)=>`<button data-pk="${i}">${esc(x.name)} <span class="note">· ${esc(x.id)}</span></button>`).join('')}</div>`;
+    B.onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;const x=items[+b.dataset.pk],c={...clients[pId]};
+      if(kind==='pages'){const S=[...(c.socials||[])];if(S.some(s=>s.pageId===x.id)){toast('Already linked');return}S.push({p:'Facebook',h:x.name,pageId:x.id,url:'https://www.facebook.com/'+encodeURIComponent(x.id)});c.socials=S}
+      else c.adAccount={id:x.id,name:x.name};
+      closeTop();put('clients',pId,c);toast(kind==='pages'?'Facebook Page linked':'Ad account linked')};
+  }catch(err){
+    const code=err&&err.code;
+    B.innerHTML=`<p>${code==='unavailable'||code==='server_not_connected'?'The Meta Ads connection isn\'t available here. Connect “Meta Ads” in Claude’s connector settings, then reopen this page.':'Meta did not answer: '+esc(err&&err.message||code||'unknown error')+'. Try again in a moment.'}</p><p class="note">You can still add the Page by hand with “Add social page”.</p>`;
+  }
+}
+
+/* ---------- confirm, toast ---------- */
+let qFn=null;
+function ask(msg,fn,label){$('#qP').textContent=msg;$('#qOk').textContent=label||'Delete';qFn=fn;openD('#qDlg')}
+$('#qOk').onclick=()=>{closeTop();const f=qFn;qFn=null;f&&f()};
+let tt,undoFn=null;
+function toast(m){$('#tMsg').textContent=m;$('#tUndo').hidden=true;$('#toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
+function undoable(m,fn){toast(m);undoFn=fn;$('#tUndo').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').classList.remove('show');undoFn=null},7000)}
+$('#tUndo').onclick=()=>{undoFn&&undoFn();undoFn=null;$('#toast').classList.remove('show')};
+
+/* ---------- main events ---------- */
+$('#newTask').onclick=$('#fab').onclick=()=>taskD();
+$('#clients').onclick=e=>{if(e.target.closest('#addC'))return openClient();const c=e.target.closest('[data-c]');if(c)openClient(c.dataset.c)};
+$('#q').oninput=e=>{q=e.target.value;render()};
+$('#fClient').onchange=e=>{fClient=e.target.value;savePref();render()};
+$('#fServ').onchange=e=>{fServ=e.target.value;savePref();render()};
+$('#views').onclick=e=>{const b=e.target.closest('[data-v]');if(b){view=b.dataset.v;savePref();render()}};
+$('#jump').onclick=e=>{const b=e.target.closest('[data-j]');if(b){const col=$('#col-'+b.dataset.j),sc=$('#bScroll');sc.scrollTo({left:col.offsetLeft-sc.offsetLeft-14,behavior:'smooth'})}};
+$('#vList thead').onclick=e=>{const th=e.target.closest('[data-s]');if(th){sortKey=th.dataset.s;render()}};
+for(const sel of ['#board','#week','#rows'])$(sel).addEventListener('click',e=>{
+  if(e.target.id==='moreDone'){showDone=!showDone;return render()}
+  const m=e.target.closest('[data-mv]');if(m){const t=tasks[m.dataset.mv],i=ST.findIndex(s=>s[0]===t.status);return setStatus(m.dataset.mv,ST[i+1][0])}
+  const c=e.target.closest('[data-t]');if(c)taskD(c.dataset.t);
+});
+let dragId=null;
+$('#board').addEventListener('dragstart',e=>{const c=e.target.closest('[data-t]');if(c){dragId=c.dataset.t;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',dragId)}catch(x){}}});
+$('#board').addEventListener('dragover',e=>{const col=e.target.closest('.col');if(col&&dragId){e.preventDefault();$$('.col').forEach(c=>c.classList.toggle('drop',c===col))}});
+$('#board').addEventListener('drop',e=>{e.preventDefault();const col=e.target.closest('.col');$$('.col').forEach(c=>c.classList.remove('drop'));if(col&&dragId)setStatus(dragId,col.dataset.s);dragId=null});
+$('#board').addEventListener('dragend',()=>{dragId=null;$$('.col').forEach(c=>c.classList.remove('drop'))});
+$('#fresh').onclick=()=>ask('Delete every client, task, login and the vault? This cannot be undone.',()=>{
+  Object.keys(tasks).forEach(k=>drop('tasks',k));Object.keys(clients).forEach(k=>drop('clients',k));Object.keys(meta).forEach(k=>drop('meta',k));vKey=null;fClient='';savePref();
+});
+/* ---------- backup ---------- */
+$('#bExp').onclick=()=>{
+  const blob=new Blob([JSON.stringify({app:'client-work-tracker',v:1,saved:new Date().toISOString(),clients,tasks,meta},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='client-tracker-backup-'+TODAY+'.json';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);toast('Backup downloaded. Passwords stay encrypted in it.');
+};
+$('#bImp').onclick=()=>$('#bFile').click();
+$('#bFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  let d;try{d=JSON.parse(await f.text());if(d.app!=='client-work-tracker')throw 0}catch(x){toast('That file is not a tracker backup');return}
+  ask(`Replace everything on this device with the backup from ${String(d.saved||'').slice(0,10)}? (${Object.keys(d.clients||{}).length} clients, ${Object.keys(d.tasks||{}).length} tasks)`,()=>{
+    const go=async()=>{
+      for(const k of Object.keys(tasks))await drop('tasks',k);for(const k of Object.keys(clients))await drop('clients',k);for(const k of Object.keys(meta))await drop('meta',k);
+      for(const[k,v]of Object.entries(d.clients||{}))await put('clients',k,v);for(const[k,v]of Object.entries(d.tasks||{}))await put('tasks',k,v);for(const[k,v]of Object.entries(d.meta||{}))await put('meta',k,v);
+      vKey=null;toast('Backup restored');
+    };go();
+  },'Replace');
+};
+if(!CLAUDE){
+  if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+}
+render();init();
+if(location.hash==='#new'){history.replaceState(null,'',location.pathname);setTimeout(()=>taskD(),600)}
+}
+</script>
+</body>
+</html>
